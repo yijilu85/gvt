@@ -9,7 +9,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import Index from "@/pages/index.vue";
 import Documentation from "@/pages/Documentation.vue";
 import ParametricSheet from "@/components/ParametricSheet.vue";
-import CameraScene2 from "@/components/CameraScene2.vue";
+import CameraZBuffer from "@/components/CameraZBuffer.vue";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -17,10 +17,10 @@ const router = createRouter({
   routes: [
     {
       path: "/",
-      component: CameraScene2,
+      component: CameraZBuffer,
     },
     { path: "/documentation", component: Documentation },
-    { path: "/camerascenetorus", component: CameraScene2 },
+    { path: "/camerazbuffer", component: CameraZBuffer },
   ],
 });
 

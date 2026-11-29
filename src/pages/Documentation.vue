@@ -2,8 +2,7 @@
   <div class="documentation-view">
     <article class="mb-8">
       <h2 class="text-2xl font-bold mb-4">
-        Graphical Visualisation Technologies EA 6: Objekte bewegen - fliegende
-        Kugeln
+        Graphical Visualisation Technologies EA 7: Z-Buffer Visualisierung
       </h2>
       <p>Yi-Ji Lu<br />BHT Berlin<br />Matrikelnummer: 929655</p>
     </article>
@@ -94,231 +93,217 @@
       <h3 class="text-xl font-bold mb-2 mt-8">Kamerasteuerung</h3>
       <p>
         Die Kamerasteuerung erfolgt maßgeblich in der Komponente
-        <code>CameraScene2.vue</code>. Hierfür werden drei Werte
-        <code>azimut</code> (horizontal), <code>altitude</code>(vertikal) und
-        <code>radius</code> (Distanz) mit Default-Werten initialisiert und durch
-        Benutzerinteraktion verändert. Die Pfeiltasten ändern den Winkel je um
-        5° in eine Richtung und den Radius um Schritt 1. Anhand der drei Werte
-        wird eine Position auf einem Orbit um die Szene herum mit
-        <code>x</code>, <code>y</code> und <code>z</code> Koordinaten berechnet.
+        <code>CameraZBuffer.vue</code>. Hierfür werden zwei Objekte
+        <code>cameraPosition</code> (mit x,y,z) und
+        <code>sceneRotation</code> (mit x,y) manipuliert.
       </p>
-      <p>
-        Die Rendering-Komponente erhält immer nur die berechneten Koordinaten
-        und positioniert die Kamera dort mit Blick auf den Ursprung.
-      </p>
-      <pre class="doc-code-block"><strong>Kamerapositionierung</strong>
-       {{ cameraPos }}
-      </pre>
       <pre class="doc-code-block"><strong>Kamerasteuerung</strong>
         {{ cameraControl }}
       </pre>
-      <h3 class="text-xl font-bold mb-2 mt-8">Animationssteuerung</h3>
       <p>
-        In der Komponente <code>CameraScene2.vue</code> erfolgt ebenso die
-        Animationssteuerung. Es wird initial ein
-        <code>sceneCounter:0</code> initialisiert schrittweise entweder durch
-        Nutzereingabe <code>k</code> oder fortlaufend mit
-        <code>a</code> hochgezählt.
+        Die Rendering-Komponente erhält immer nur die berechneten Koordinaten
+        und positioniert die Kamera dort. Die Blickrichtung bleibt dabei stets
+        parallel zur Z-Achse, sodass die Kamera beim Bewegen verschoben, aber
+        nicht gedreht wird.
       </p>
-      <pre
-        class="doc-code-block"
-      ><strong>Inkrementierung von sceneCounter</strong>
-       {{ animationControl }}
+      <pre class="doc-code-block"><strong>Übergabe an Render-Komponente</strong>
+        {{ cameraPos }}
       </pre>
-      <p></p>
+      <h3 class="text-xl font-bold mb-2 mt-8">Szenengenerierung</h3>
       <p>
-        Die zentrale Komponente <code>ShapesForTorusScene.vue</code> ist für die
-        Objektgenerierung und das Rendering der Szene zuständig. Es werden ein 4
-        Kugeln mit fixer Rekursionstiefe und ein Torus generiert.
+        Die zentrale Komponente <code>ShapesForZBuffer.vue</code> ist für die
+        Objektgenerierung und das Rendering der Szene zuständig. Es werden eine
+        Kugel, drei Tori und ein Würfel hintereinander mit festen Positionen
+        generiert.
       </p>
-      <pre
-        class="doc-code-block"
-      ><strong>Generierung von Torus und Kugeln</strong>
+      <pre class="doc-code-block"><strong>Generierung von Formen</strong>
        {{ buildShapes }}
       </pre>
+      <h3 class="text-xl font-bold mb-2 mt-8">Rendering</h3>
       <p>
-        Die Komponente erhält die Kameraposition und sceneCounter als Parameter
-        und rendert damit die aktuelle Szene: Mit Kameraposition wird der Blick
-        auf die Perspektive berechnet und über das Inkrementieren sceneCounter
-        werden die Vertices der Objekte verschoben, um eine Animation zu
-        realisieren.
+        Die Komponente erhält die Kamera-Position und Rotationsinformationen als
+        Parameter und rendert mithilfe der Vertex-Shader und Fragment-Shader die
+        Szene am Ursprung im Bildzentrum. Die Shader werden als Code-Snippets
+        deklariert und an die GPU zur Asuführung übergeben.
       </p>
-      <h3 class="text-xl font-bold mb-2 mt-8">Animation</h3>
-      <p>
-        Die Animation aller Objekte wird über eine gemeinsame
-        <code>angle</code> Variable gesteuert.
-        <code
-          >const angle = computed(() => props.sceneCounter * props.step);
-        </code>
-        Der Torus wird einfach über <code>angle</code> auf der y-Achse rotiert.
-      </p>
-      <pre class="doc-code-block"><strong>Torus-Rotation</strong>
-       {{ torusRotation }}
+      <pre
+        class="doc-code-block"
+      ><strong>Vertex-Shader und Fragment-Shader</strong>
+       {{ shader }}
       </pre>
       <p>
-        Die 4 Kugeln laufen auf fest definierten Umlaufbahnen durch die
-        Torusöffnun, die sich im Nullpunkt befindet. Die jeweilige Position
-        jeder Kugel wird durch die Funktion
-        <code>onOrbit(orbit, angle)</code> berechnet. Jede Bahn ist ein Kreis
-        mit Radius <code>rho</code>, der durch den Nullpunkt.
-        <code>rho·(1−cos φ)·w + rho·sin φ·d mit φ = angle − delta − half·π</code
-        >. d ist die Flugrichtung im Nullpunkt, waagerecht unter dem Winkel
-        delta. w zeigt zum Mittelpunkt des Kreises. Es steht waagerecht
-        senkrecht auf d und ist um gamma nach oben gekippt, das ergibt die
-        Neigung der Bahn.
+        Der Vertex-Shader rechnet jeden Vertex der Geometrie-Formen auf eine
+        Bildschirmposition um. Der Fragment-Shader liest pro Pixel den Z-Wert,
+        und rechnet ihn in den echten Abstand zur Kamera um. Die Entfernung wird
+        auf einen Wert zwischen 0 und 1 normalisiert und darüber in einen
+        Grauwert umgerechnet.
       </p>
-      <pre class="doc-code-block"><strong>Umlaufbahnen</strong>
-       {{ orbits }}
-      </pre>
       <p>
-        Torus und Kugeln nutzen denselben Winkel <code>angle</code> und laufen
-        immer synchron. Bei <code>φ = 0</code> ist eine Kugel genau im
-        Nullpunkt. Genau dann zeigt die Lochachse des gedrehten Torus in die
-        Flugrichtung d (bzw. in die Gegenrichtung). Jede Kugel fliegt pro
-        Torus-Umdrehung einmal hindurch. Durch die unterschiedlichen delta-Werte
-        (0°, 45°, 135°, 90°) fliegen die Kugeln nacheinander durch und treffen
-        sich – auch dank unterschiedlicher Umlaufbahnneigung – nie.
+        In der Funktion <code>makeDepthMaterial</code> wird mithilfe der Shader
+        das Material für Flächen und Wireframes generiert. Ihre relative
+        Position zur Kamera bewirkt sodann, dass bei Szenenrotation, die
+        Graustufen immer wieder neu berechnet werden.
       </p>
+      <pre class="doc-code-block"><strong>Material</strong>
+       {{ material }}
+      </pre>
     </article>
   </div>
 </template>
 
 <script lang="ts" setup>
 const cameraControl = `
-const azimuth = ref(0);
-const altitude = ref(15);
-const radius = ref(10);
+const camX = ref(0);
+const camY = ref(0);
+const camZ = ref(8);
 
+const rotX = ref(0);
+const rotY = ref(0);
+
+const MOVE_STEP = 0.5;
 const ANGLE_STEP = 5;
 const RADIUS_STEP = 1;
 
-const clamp = (value: number, min: number, max: number) => {
-  return Math.min(Math.max(value, min), max);
-};
+const cameraPosition = computed(() => ({
+  x: camX.value,
+  y: camY.value,
+  z: camZ.value,
+}));
 
-whenever(ArrowUp, () => {
-  moveCameraUp();
-});
-whenever(ArrowDown, () => {
-  moveCameraDown();
-});
-whenever(ArrowLeft, () => {
-  moveCameraLeft();
-});
-whenever(ArrowRight, () => {
-  moveCameraRight();
-});
-
-onKeyStroke(["n", "N"], (e) => {
-  if (e.shiftKey) moveCameraAway();
-  else moveCameraCloser();
-});
+const sceneRotation = computed(() => ({
+  x: rotX.value,
+  y: rotY.value,
+}));
 
 const moveCameraLeft = () => {
-  azimuth.value = (azimuth.value - ANGLE_STEP + 360) % 360;
+  camX.value = clamp(camX.value - MOVE_STEP, -5, 5);
 };
 const moveCameraRight = () => {
-  azimuth.value = (azimuth.value + ANGLE_STEP) % 360;
+  camX.value = clamp(camX.value + MOVE_STEP, -5, 5);
 };
 const moveCameraUp = () => {
-  altitude.value = clamp(altitude.value + ANGLE_STEP, -85, 85);
+  camY.value = clamp(camY.value + MOVE_STEP, -5, 5);
 };
 const moveCameraDown = () => {
-  altitude.value = clamp(altitude.value - ANGLE_STEP, -85, 85);
+  camY.value = clamp(camY.value - MOVE_STEP, -5, 5);
 };
 const moveCameraAway = () => {
-  radius.value = clamp(radius.value + RADIUS_STEP, 3, 30);
+  camZ.value = clamp(camZ.value + RADIUS_STEP, 4, 30);
 };
 const moveCameraCloser = () => {
-  radius.value = clamp(radius.value - RADIUS_STEP, 3, 30);
+  camZ.value = clamp(camZ.value - RADIUS_STEP, 4, 30);
 };
 
-const cameraPosition = computed(() => {
-  const az = (azimuth.value * Math.PI) / 180;
-  const alt = (altitude.value * Math.PI) / 180;
-  return {
-    x: radius.value * Math.cos(alt) * Math.sin(az),
-    y: radius.value * Math.sin(alt),
-    z: radius.value * Math.cos(alt) * Math.cos(az),
-  };
-});
+const rotateSceneLeft = () => {
+  rotY.value = (rotY.value - ANGLE_STEP + 360) % 360;
+};
+const rotateSceneRight = () => {
+  rotY.value = (rotY.value + ANGLE_STEP) % 360;
+};
+const rotateSceneUp = () => {
+  rotX.value = (rotX.value - ANGLE_STEP + 360) % 360;
+};
+const rotateSceneDown = () => {
+  rotX.value = (rotX.value + ANGLE_STEP) % 360;
+};
 `;
 
-const animationControl = `
-const toggleAutoPlay = () => {
-  autoPlay.value = !autoPlay.value;
-};
-const incrementSceneCounter = () => {
-  sceneCounter.value++;
-};
+const shader = `
+const vertexShader = '
+  void main() {
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+';
 
-const tick = () => {
-  sceneCounter.value++;
-  raf = requestAnimationFrame(tick);
-};
+const fragmentShader = '
+  uniform float uNear;
+  uniform float uFar;
+  uniform float uRangeNear;
+  uniform float uRangeFar;
+  uniform float uShade;
 
-watch(autoPlay, (on) => (on ? tick() : cancelAnimationFrame(raf)));`;
+  void main() {
+    float z = gl_FragCoord.z;
+    float ndc = z * 2.0 - 1.0;
+    float viewZ = (2.0 * uNear * uFar) / (uFar + uNear - ndc * (uFar - uNear));
+    float d = clamp((viewZ - uRangeNear) / (uRangeFar - uRangeNear), 0.0, 1.0);
 
-const torusRotation = `
-  <TresMesh v-if="showFill" :geometry="torus.surface" :rotation="[0, angle, 0]">
-    <TresMeshBasicMaterial
-      :vertex-colors="true"
-      :polygon-offset="true"
-      :polygon-offset-factor="1"
-      :polygon-offset-units="1"
-    />
-  </TresMesh>`;
+    gl_FragColor = vec4(vec3(d * uShade), 1.0);
+  }';`;
 
-const orbits = `
-const orbits: Orbit[] = [
-  { id: "flach", rho: 1.5, delta: 0, gamma: 0, half: 0 },
-  { id: "schraeg-hoch", rho: 1.8, delta: 45, gamma: 35, half: 1 },
-  { id: "schraeg-tief", rho: 1.8, delta: 135, gamma: -35, half: 0 },
-  { id: "steil", rho: 2.0, delta: 90, gamma: 70, half: 0 },
-];
+const material = `
+  const makeDepthMaterial = (shade: number, polygonOffset: boolean) =>
+  new ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    uniforms: {
+      uNear: { value: 1 },
+      uFar: { value: 10 },
+      uRangeNear: { value: 1 },
+      uRangeFar: { value: 10 },
+      uShade: { value: shade },
+    },
+    polygonOffset,
+    polygonOffsetFactor: polygonOffset ? 1 : 0,
+    polygonOffsetUnits: polygonOffset ? 1 : 0,
+  });
 
-const onOrbit = (o: Orbit, theta: number): Vec3 => {
-  const rho = o.rho * unit.value;
-  const dl = o.delta * DEG;
-  const g = o.gamma * DEG;
-  const d: Vec3 = [Math.sin(dl), 0, Math.cos(dl)];
-  const h: Vec3 = [Math.cos(dl), 0, -Math.sin(dl)];
-  const w: Vec3 = [Math.cos(g) * h[0], Math.sin(g), Math.cos(g) * h[2]];
-  const phi = theta - dl - o.half * Math.PI;
-  const a = rho * (1 - Math.cos(phi));
-  const b = rho * Math.sin(phi);
-  return [a * w[0] + b * d[0], a * w[1] + b * d[1], a * w[2] + b * d[2]];
-};`;
+const fillMaterial = makeDepthMaterial(1.0, true);
+const lineMaterial = makeDepthMaterial(0.7, false);
 
-const cameraPos = `
-const camPos = computed<[number, number, number]>(() => [
-  props.cameraPosition.x,
-  props.cameraPosition.y,
-  props.cameraPosition.z,
-]);
-
-const cameraRef = ref<PerspectiveCamera | null>(null);
-
-onBeforeRender(() => {
-  cameraRef.value?.lookAt(0, 0, 0);
+watchEffect(() => {
+  for (const m of [fillMaterial, lineMaterial]) {
+    m.uniforms.uNear.value = clip.value.near;
+    m.uniforms.uFar.value = clip.value.far;
+    m.uniforms.uRangeNear.value = range.value.near;
+    m.uniforms.uRangeFar.value = range.value.far;
+  }
 });`;
 
+const cameraPos = `
+    <ShapesForZBuffer
+      :recursionDepth="recursionDepth"
+      :showFill="showFill"
+      :showEdges="showEdges"
+      :cameraPosition="cameraPosition"
+      :sceneRotation="sceneRotation"
+    />`;
+
 const buildShapes = `
-  const torus = computed<Geometries>(() => {
+  const makeGeometries = (
+  pos: number[],
+  triangles: number[],
+  lineIdx: number[],
+): Geometries => {
+  const position = new BufferAttribute(new Float32Array(pos), 3);
+
+  const surface = new BufferGeometry();
+  surface.setAttribute("position", position);
+  surface.setIndex(triangles);
+
+  const lines = new BufferGeometry();
+  lines.setAttribute("position", position);
+  lines.setIndex(lineIdx);
+
+  return { surface, lines };
+};
+
+const TORUS_U = 64;
+const TORUS_V = 24;
+
+const torus = computed<Geometries>(() => {
+  const R = TORUS_R * unit.value;
+  const r = TORUS_r * unit.value;
   const pos: number[] = [];
-  const col: number[] = [];
   const tri: number[] = [];
   const lineIdx: number[] = [];
-  const c = new Color();
 
   for (let i = 0; i < TORUS_U; i++) {
     const u = (i / TORUS_U) * Math.PI * 2;
     for (let j = 0; j < TORUS_V; j++) {
       const v = (j / TORUS_V) * Math.PI * 2;
-      const ring = R.value + r.value * Math.cos(v);
-      pos.push(ring * Math.cos(u), ring * Math.sin(u), r.value * Math.sin(v));
-      c.setHSL(i / TORUS_U, 0.65, 0.45 + 0.15 * Math.cos(v));
-      col.push(c.r, c.g, c.b);
+      const ring = R + r * Math.cos(v);
+      pos.push(ring * Math.cos(u), ring * Math.sin(u), r * Math.sin(v));
     }
   }
 
@@ -328,22 +313,17 @@ const buildShapes = `
     for (let j = 0; j < TORUS_V; j++) {
       const a = idx(i, j);
       const b = idx(i + 1, j);
-      const cc = idx(i + 1, j + 1);
+      const c = idx(i + 1, j + 1);
       const d = idx(i, j + 1);
-      tri.push(a, b, cc, a, cc, d);
+      tri.push(a, b, c, a, c, d);
       lineIdx.push(a, b, a, d);
     }
   }
 
-  return makeGeometries(pos, col, tri, lineIdx);
+  return makeGeometries(pos, tri, lineIdx);
 });
 
-const buildSphere = (
-  radius: number,
-  depthIn: number,
-  bottom: Color,
-  top: Color,
-): Geometries => {
+const buildSphere = (radius: number, depthIn: number): Geometries => {
   const depth = Math.min(Math.max(Math.round(depthIn), 0), 6);
   const verts: number[] = [];
   const cache = new Map<string, number>();
@@ -355,7 +335,7 @@ const buildSphere = (
   };
 
   const midpoint = (a: number, b: number) => {
-    const key = a < b ? '{a}_{b} : '{b}_{a}';
+    const key = a < b ? '{a}_{b}'' : '{b}_{a}'';
     const hit = cache.get(key);
     if (hit !== undefined) return hit;
     const i = addVertex(
@@ -405,7 +385,7 @@ const buildSphere = (
     for (let e = 0; e < 3; e++) {
       const a = triangles[i + e];
       const b = triangles[i + ((e + 1) % 3)];
-      const key = a < b ? '{a}_{b}' : '{ b }_{ a }';
+      const key = a < b ? '{a}_{b}' : '{b}_{a}';
       if (!edges.has(key)) {
         edges.add(key);
         lineIdx.push(a, b);
@@ -413,17 +393,32 @@ const buildSphere = (
     }
   }
 
-  const pos: number[] = [];
-  const col: number[] = [];
-  const c = new Color();
-  for (let i = 0; i < verts.length; i += 3) {
-    pos.push(verts[i] * radius, verts[i + 1] * radius, verts[i + 2] * radius);
-    c.lerpColors(bottom, top, (verts[i + 1] + 1) / 2);
-    col.push(c.r, c.g, c.b);
-  }
+  const pos = verts.map((v) => v * radius);
+  return makeGeometries(pos, triangles, lineIdx);
+};
 
-  return makeGeometries(pos, col, triangles, lineIdx);
-};`;
+const sphere = computed<Geometries>(() =>
+  buildSphere(SPHERE_RADIUS * unit.value, props.recursionDepth),
+);
+
+const cube = computed<Geometries>(() => {
+  const h = CUBE_HALF * unit.value;
+  const pos: number[] = [];
+  for (let x = 0; x < 2; x++)
+    for (let y = 0; y < 2; y++)
+      for (let z = 0; z < 2; z++) pos.push(x ? h : -h, y ? h : -h, z ? h : -h);
+
+  const tri = [
+    0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0,
+    2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3,
+  ];
+
+  const lineIdx = [
+    0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6, 3, 7,
+  ];
+
+  return makeGeometries(pos, tri, lineIdx);
+});`;
 </script>
 
 <style scoped>
