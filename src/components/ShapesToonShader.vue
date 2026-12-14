@@ -1,20 +1,30 @@
 <template>
   <TresPerspectiveCamera ref="cameraRef" :position="camPos" :fov="45" />
 
-  <TresMesh :geometry="floor" :material="floorMaterial" />
+  <TresGroup :rotation="sceneEuler">
+    <TresMesh :geometry="floor" :material="floorMaterial" />
 
-  <TresMesh
-    :geometry="sphere"
-    :material="greenMaterial"
-    :position="GREEN_POS"
-  />
-  <TresMesh :geometry="torus" :material="redMaterial" :position="TORUS_POS" />
-  <TresMesh :geometry="sphere" :material="blueMaterial" :position="BLUE_POS" />
+    <TresMesh
+      :geometry="sphere"
+      :material="greenMaterial"
+      :position="GREEN_POS"
+    />
+    <TresMesh :geometry="torus" :material="redMaterial" :position="TORUS_POS" />
+    <TresMesh
+      :geometry="sphere"
+      :material="blueMaterial"
+      :position="BLUE_POS"
+    />
 
-  <TresMesh v-for="light in lights" :key="light.id" :position="light.position">
-    <TresSphereGeometry :args="[0.12, 16, 16]" />
-    <TresMeshBasicMaterial color="#FFE680" />
-  </TresMesh>
+    <TresMesh
+      v-for="light in lights"
+      :key="light.id"
+      :position="light.position"
+    >
+      <TresSphereGeometry :args="[LIGHT_SIZE, 16, 16]" />
+      <TresMeshBasicMaterial color="#FFE680" />
+    </TresMesh>
+  </TresGroup>
 </template>
 
 <script setup lang="ts">
@@ -23,6 +33,7 @@ import {
   BufferGeometry,
   Color,
   DoubleSide,
+  Euler,
   ShaderMaterial,
   Vector3,
   type PerspectiveCamera,
@@ -34,12 +45,14 @@ const props = withDefaults(
   defineProps<{
     recursionDepth?: number;
     cameraPosition?: { x: number; y: number; z: number };
+    sceneRotation?: { x: number; y: number };
     lightStep?: number;
     toon?: boolean;
   }>(),
   {
     recursionDepth: 4,
     cameraPosition: () => ({ x: 0, y: 1.5, z: 9 }),
+    sceneRotation: () => ({ x: 0, y: 0 }),
     lightStep: 0,
     toon: false,
   },
@@ -59,7 +72,8 @@ const TORUS_POS: Vec3 = [0, FLOOR_Y + TORUS_R + TORUS_r, 0];
 const BLUE_POS: Vec3 = [2.7, FLOOR_Y + SPHERE_RADIUS, 0];
 
 const LIGHT_ORBIT_RADIUS = 5;
-const LIGHT_HEIGHT = 3;
+const LIGHT_SIZE = 0.3;
+const LIGHT_HEIGHT = TORUS_POS[1];
 const LIGHT_STEP_DEG = 10;
 const LIGHT_SETUP = [
   { id: "licht-1", offset: 45, intensity: 0.9 },
@@ -71,6 +85,12 @@ const camPos = computed<Vec3>(() => [
   props.cameraPosition.y,
   props.cameraPosition.z,
 ]);
+
+// Szenenrotation in Grad -> Euler in Radiant (gilt für Modelle, Boden und Lichter)
+const sceneEuler = computed(
+  () =>
+    new Euler(props.sceneRotation.x * DEG, props.sceneRotation.y * DEG, 0),
+);
 
 const cameraRef = ref<PerspectiveCamera | null>(null);
 const { onBeforeRender } = useLoop();
@@ -184,7 +204,11 @@ const floorMaterial = makeMaterial("#C8C8C8", 0.0, 1, false);
 
 watchEffect(() => {
   lights.value.forEach((l, i) => {
-    sharedUniforms.uLightPos.value[i].set(...l.position);
+    // Die Lichter hängen in der rotierten Gruppe, der Shader rechnet aber in
+    // Weltkoordinaten -> Lichtposition ebenfalls mitrotieren.
+    sharedUniforms.uLightPos.value[i]
+      .set(...l.position)
+      .applyEuler(sceneEuler.value);
     sharedUniforms.uLightColor.value[i].setScalar(l.intensity);
   });
   sharedUniforms.uToon.value = props.toon;

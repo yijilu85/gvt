@@ -2,24 +2,14 @@
   <TresCanvas class="tres-canvas" :clear-color="backgroundColor" window-size>
     <ShapesToonShader
       :recursionDepth="recursionDepth"
-      :showFill="showFill"
-      :showEdges="showEdges"
       :cameraPosition="cameraPosition"
       :sceneRotation="sceneRotation"
+      :lightStep="lightStep"
+      :toon="toon"
     />
   </TresCanvas>
   <div class="control key-legend">
     <span class="key-legend__title">Kamera</span>
-
-    <div class="key-legend__group">
-      <div class="key-row">
-        <kbd class="key" :class="{ 'key--active': w }">W</kbd>
-        <kbd class="key" :class="{ 'key--active': a }">A</kbd>
-        <kbd class="key" :class="{ 'key--active': s }">S</kbd>
-        <kbd class="key" :class="{ 'key--active': d }">D</kbd>
-      </div>
-      <span class="key-legend__label">Bewegen (XY)</span>
-    </div>
 
     <div class="key-legend__group">
       <kbd class="key" :class="{ 'key--active': n && !shift }">N</kbd>
@@ -43,29 +33,21 @@
       </div>
       <span class="key-legend__label">Rotation</span>
     </div>
-  </div>
-  <div class="control flex flex-row gap-4 w-full justify-center mt-4">
-    <div
-      class="control flex gap-4 w-full items-center justify-center mt-4 w-1/4"
-    >
-      <span class="w-1/3">Flächen:</span>
-      <v-switch
-        v-model="showFill"
-        hide-details
-        density="compact"
-        class="flex-none toggle-switch"
-      ></v-switch>
+
+    <span class="key-legend__title">Licht</span>
+    <div class="key-legend__group">
+      <kbd class="key" :class="{ 'key--active': l }">L</kbd>
+      <span class="key-legend__label">Vor</span>
     </div>
-    <div
-      class="control flex gap-4 w-full items-center justify-center mt-4 w-1/4"
-    >
-      <span class="w-1/3">Kanten:</span>
-      <v-switch
-        v-model="showEdges"
-        hide-details
-        density="compact"
-        class="flex-none toggle-switch"
-      ></v-switch>
+    <div class="key-legend__group">
+      <kbd class="key" :class="{ 'key--active': i }">I</kbd>
+      <span class="key-legend__label">Zurück</span>
+    </div>
+
+    <span class="key-legend__title">Shader</span>
+    <div class="key-legend__group">
+      <kbd class="key" :class="{ 'key--active': toon }">T</kbd>
+      <span class="key-legend__label">Toon {{ toon ? "an" : "aus" }}</span>
     </div>
   </div>
 </template>
@@ -76,27 +58,34 @@ import ShapesToonShader from "@/components/ShapesToonShader.vue";
 import { ref, computed } from "vue";
 import { useMagicKeys, whenever, onKeyStroke } from "@vueuse/core";
 
-const { w, a, s, d, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, n, shift } =
-  useMagicKeys();
+const {
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  n,
+  shift,
+  l,
+  i,
+} = useMagicKeys();
 
-const showFill = ref(true);
-const showEdges = ref(true);
+const lightStep = ref(0);
+const toon = ref(false);
+
 const recursionDepth = ref(4);
 
-const camX = ref(0);
-const camY = ref(0);
-const camZ = ref(8);
+const camZ = ref(13);
 
-const rotX = ref(0);
-const rotY = ref(0);
+// Startblick schräg von oben links auf die Szene
+const rotX = ref(30);
+const rotY = ref(35);
 
-const MOVE_STEP = 0.5;
 const ANGLE_STEP = 5;
 const RADIUS_STEP = 1;
 
 const cameraPosition = computed(() => ({
-  x: camX.value,
-  y: camY.value,
+  x: 0,
+  y: 0,
   z: camZ.value,
 }));
 
@@ -108,19 +97,6 @@ const sceneRotation = computed(() => ({
 const clamp = (value: number, min: number, max: number) => {
   return Math.min(Math.max(value, min), max);
 };
-
-whenever(w, () => {
-  moveCameraUp();
-});
-whenever(s, () => {
-  moveCameraDown();
-});
-whenever(a, () => {
-  moveCameraLeft();
-});
-whenever(d, () => {
-  moveCameraRight();
-});
 
 whenever(ArrowUp, () => {
   rotateSceneUp();
@@ -140,18 +116,20 @@ onKeyStroke(["n", "N"], (e) => {
   else moveCameraCloser();
 });
 
-const moveCameraLeft = () => {
-  camX.value = clamp(camX.value - MOVE_STEP, -5, 5);
-};
-const moveCameraRight = () => {
-  camX.value = clamp(camX.value + MOVE_STEP, -5, 5);
-};
-const moveCameraUp = () => {
-  camY.value = clamp(camY.value + MOVE_STEP, -5, 5);
-};
-const moveCameraDown = () => {
-  camY.value = clamp(camY.value - MOVE_STEP, -5, 5);
-};
+// L/l: Lichter einen Schritt weiter auf der Kreisbahn (Shift ohne Effekt)
+onKeyStroke(["l", "L"], () => {
+  lightStep.value++;
+});
+// I/i: Lichter einen Schritt zurück
+onKeyStroke(["i", "I"], () => {
+  lightStep.value--;
+});
+// T/t: Toon-Shader an/aus (gedrückt halten soll nicht flackern)
+onKeyStroke(["t", "T"], (e) => {
+  if (e.repeat) return;
+  toon.value = !toon.value;
+});
+
 const moveCameraAway = () => {
   camZ.value = clamp(camZ.value + RADIUS_STEP, 4, 30);
 };
@@ -193,28 +171,6 @@ const backgroundColor = "#ffffff";
     justify-content: center;
     gap: 1rem;
   }
-}
-
-.toggle-switch .v-switch__track {
-  background-color: #ffffff !important;
-  opacity: 1 !important;
-  box-shadow: inset 0 0 0 1px #bdbdbd;
-}
-.toggle-switch .v-switch__thumb {
-  background-color: #ffffff !important;
-  color: #ffffff !important;
-  box-shadow:
-    0 0 0 1px #bdbdbd,
-    0 1px 3px rgba(0, 0, 0, 0.3);
-}
-
-.toggle-switch .v-selection-control--dirty .v-switch__track {
-  background-color: #bdbdbd !important;
-  box-shadow: none;
-}
-.toggle-switch .v-selection-control--dirty .v-switch__thumb {
-  background-color: #757575 !important;
-  color: #757575 !important;
 }
 
 .key-legend {

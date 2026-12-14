@@ -2,7 +2,8 @@
   <div class="documentation-view">
     <article class="mb-8">
       <h2 class="text-2xl font-bold mb-4">
-        Graphical Visualisation Technologies EA 7: Z-Buffer Visualisierung
+        Graphical Visualisation Technologies EA 8: Lichter auf einer Kreisbahn
+        mit Toon Shading
       </h2>
       <p>Yi-Ji Lu<br />BHT Berlin<br />Matrikelnummer: 929655</p>
     </article>
@@ -90,59 +91,83 @@
     </article>
     <article>
       <h2 class="text-2xl font-bold mb-4">Implementation</h2>
-      <h3 class="text-xl font-bold mb-2 mt-8">Kamerasteuerung</h3>
+      <h3 class="text-xl font-bold mb-2 mt-8">Steuerung</h3>
       <p>
-        Die Kamerasteuerung erfolgt maßgeblich in der Komponente
-        <code>CameraZBuffer.vue</code>. Hierfür werden zwei Objekte
-        <code>cameraPosition</code> (mit x,y,z) und
-        <code>sceneRotation</code> (mit x,y) manipuliert.
+        Die gesamte Interaktion liegt in der Komponente
+        <code>CameraToonShader.vue</code>. Sie hält den Zustand der Szene und
+        reicht ihn als Props an die Render-Komponente weiter.
       </p>
-      <pre class="doc-code-block"><strong>Kamerasteuerung</strong>
-        {{ cameraControl }}
+      <p>
+        Für die Lichter wird lediglich ein Zähler <code>lightStep</code>
+        hoch- bzw. heruntergezählt, für den Toon-Shader ein Boolean
+        <code>toon</code> umgeschaltet. Die Szene startet mit einem schrägen
+        Blick von oben links.
+      </p>
+      <pre class="doc-code-block"><strong>Steuerung</strong>
+        {{ controls }}
       </pre>
-      <p>
-        Die Rendering-Komponente erhält immer nur die berechneten Koordinaten
-        und positioniert die Kamera dort. Die Blickrichtung bleibt dabei stets
-        parallel zur Z-Achse, sodass die Kamera beim Bewegen verschoben, aber
-        nicht gedreht wird.
-      </p>
       <pre class="doc-code-block"><strong>Übergabe an Render-Komponente</strong>
-        {{ cameraPos }}
+        {{ propsPassing }}
       </pre>
       <h3 class="text-xl font-bold mb-2 mt-8">Szenengenerierung</h3>
       <p>
-        Die zentrale Komponente <code>ShapesForZBuffer.vue</code> ist für die
-        Objektgenerierung und das Rendering der Szene zuständig. Es werden eine
-        Kugel, drei Tori und ein Würfel hintereinander mit festen Positionen
-        generiert.
+        Die Komponente <code>ShapesToonShader.vue</code> erzeugt die Szene:
+        einen Boden, eine grüne und eine blaue Kugel sowie einen roten Torus.
+        Für die Beleuchtung bekommt jeder Vertex zusätzlich eine Normale. Bei
+        der Kugel entspricht sie dem normierten Ortsvektor, beim Torus der
+        Richtung vom Ring-Mittelpunkt zum Vertex.
       </p>
-      <pre class="doc-code-block"><strong>Generierung von Formen</strong>
-       {{ buildShapes }}
-      </pre>
-      <h3 class="text-xl font-bold mb-2 mt-8">Rendering</h3>
       <p>
-        Die Komponente erhält die Kamera-Position und Rotationsinformationen als
-        Parameter und rendert mithilfe der Vertex-Shader und Fragment-Shader die
-        Szene am Ursprung im Bildzentrum. Die Shader werden als Code-Snippets
-        deklariert und an die GPU zur Asuführung übergeben.
+        Boden, Objekte und Lichtkugeln liegen gemeinsam in einer
+        <code>TresGroup</code>, die mit der Szenenrotation gedreht wird. Die
+        Kamera schaut über <code>lookAt(0, 0, 0)</code> immer auf den Ursprung.
+      </p>
+      <pre class="doc-code-block"><strong>Geometrie mit Normalen</strong>
+        {{ geometry }}
+      </pre>
+      <h3 class="text-xl font-bold mb-2 mt-8">Lichter auf der Kreisbahn</h3>
+      <p>
+        Die Szene enthält zwei Punktlichter, die um 180° versetzt auf einem
+        Kreis mit Radius um die Objekte laufen. Aus dem Zähler
+        <code>lightStep</code> wird pro Licht der Winkel berechnet: Startwinkel
+        plus <code>lightStep · 10°</code>. Beide Lichter bewegen sich
+        gleichzeitig unabhängig von der Kamera. Da der Shader in Weltkoordinaten
+        rechnet, die Lichtkugeln aber in der rotierten Gruppe liegen, werden die
+        Positionen für den Shader mit derselben Rotation transformiert.
+      </p>
+      <pre class="doc-code-block"><strong>Lichtpositionen</strong>
+        {{ lights }}
+      </pre>
+      <h3 class="text-xl font-bold mb-2 mt-8">Beleuchtungsmodell</h3>
+      <p>
+        Der Vertex-Shader gibt Weltposition und Weltnormale jedes Vertex an den
+        Fragment-Shader weiter. Dort wird pro Pixel der Ambient-Anteil, für
+        jedes Licht der diffuse Anteil und der spekulare Anteil berechnet. Die
+        Beiträge beider Lichter werden aufaddiert, gewichtet mit ihrer
+        Intensität.
       </p>
       <pre
         class="doc-code-block"
       ><strong>Vertex-Shader und Fragment-Shader</strong>
        {{ shader }}
       </pre>
+      <h3 class="text-xl font-bold mb-2 mt-8">Toon Shading</h3>
       <p>
-        Der Vertex-Shader rechnet jeden Vertex der Geometrie-Formen auf eine
-        Bildschirmposition um. Der Fragment-Shader liest pro Pixel den Z-Wert,
-        und rechnet ihn in den echten Abstand zur Kamera um. Die Entfernung wird
-        auf einen Wert zwischen 0 und 1 normalisiert und darüber in einen
-        Grauwert umgerechnet.
+        Mit Toon Shading wird der Lichtstil geändert. Statt weicher
+        Helligkeitsverläufe gibt es nur wenige harte Farbstufen und dunkle
+        Konturen. Umgesetzt wird es im Fragment-Shader und ist über
+        <code>uToon</code> togglebar:
       </p>
+
+      <h3 class="text-xl font-bold mb-2 mt-8">Material</h3>
       <p>
-        In der Funktion <code>makeDepthMaterial</code> wird mithilfe der Shader
-        das Material für Flächen und Wireframes generiert. Ihre relative
-        Position zur Kamera bewirkt sodann, dass bei Szenenrotation, die
-        Graustufen immer wieder neu berechnet werden.
+        In der Funktion <code>makeMaterial</code> wird mit den Shadern pro
+        Objekt ein <code>ShaderMaterial</code> mit eigener Farbe und eigenen
+        Glanzparametern erzeugt. Lichtpositionen, Lichtintensitäten und der
+        Toon-Schalter liegen hier vor. Ein <code>watchEffect</code> aktualisiert
+        sie bei jeder Änderung von <code>lightStep</code>,
+        <code>toon</code> oder der Szenenrotation, und alle Materialien
+        übernehmen die neuen Werte sofort.
       </p>
       <pre class="doc-code-block"><strong>Material</strong>
        {{ material }}
@@ -152,272 +177,190 @@
 </template>
 
 <script lang="ts" setup>
-const cameraControl = `
-const camX = ref(0);
-const camY = ref(0);
-const camZ = ref(8);
+const controls = `
+const lightStep = ref(0);
+const toon = ref(false);
 
-const rotX = ref(0);
-const rotY = ref(0);
+const camZ = ref(13);
+const rotX = ref(30);
+const rotY = ref(35);
 
-const MOVE_STEP = 0.5;
 const ANGLE_STEP = 5;
 const RADIUS_STEP = 1;
 
-const cameraPosition = computed(() => ({
-  x: camX.value,
-  y: camY.value,
-  z: camZ.value,
-}));
+whenever(ArrowUp, () => rotateSceneUp());
+whenever(ArrowDown, () => rotateSceneDown());
+whenever(ArrowLeft, () => rotateSceneLeft());
+whenever(ArrowRight, () => rotateSceneRight());
 
-const sceneRotation = computed(() => ({
-  x: rotX.value,
-  y: rotY.value,
-}));
+onKeyStroke(["n", "N"], (e) => {
+  if (e.shiftKey) moveCameraAway();
+  else moveCameraCloser();
+});
 
-const moveCameraLeft = () => {
-  camX.value = clamp(camX.value - MOVE_STEP, -5, 5);
-};
-const moveCameraRight = () => {
-  camX.value = clamp(camX.value + MOVE_STEP, -5, 5);
-};
-const moveCameraUp = () => {
-  camY.value = clamp(camY.value + MOVE_STEP, -5, 5);
-};
-const moveCameraDown = () => {
-  camY.value = clamp(camY.value - MOVE_STEP, -5, 5);
-};
-const moveCameraAway = () => {
-  camZ.value = clamp(camZ.value + RADIUS_STEP, 4, 30);
-};
-const moveCameraCloser = () => {
-  camZ.value = clamp(camZ.value - RADIUS_STEP, 4, 30);
+onKeyStroke(["l", "L"], () => {
+  lightStep.value++;
+});
+onKeyStroke(["i", "I"], () => {
+  lightStep.value--;
+});
+onKeyStroke(["t", "T"], (e) => {
+  if (e.repeat) return;
+  toon.value = !toon.value;
+});`;
+
+const propsPassing = `
+    <ShapesToonShader
+      :recursionDepth="recursionDepth"
+      :cameraPosition="cameraPosition"
+      :sceneRotation="sceneRotation"
+      :lightStep="lightStep"
+      :toon="toon"
+    />`;
+
+const geometry = `
+const makeGeometry = (
+  pos: number[],
+  normals: number[],
+  index: number[],
+): BufferGeometry => {
+  const geo = new BufferGeometry();
+  geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
+  geo.setIndex(index);
+  return geo;
 };
 
-const rotateSceneLeft = () => {
-  rotY.value = (rotY.value - ANGLE_STEP + 360) % 360;
-};
-const rotateSceneRight = () => {
-  rotY.value = (rotY.value + ANGLE_STEP) % 360;
-};
-const rotateSceneUp = () => {
-  rotX.value = (rotX.value - ANGLE_STEP + 360) % 360;
-};
-const rotateSceneDown = () => {
-  rotX.value = (rotX.value + ANGLE_STEP) % 360;
-};
-`;
+// Torus: Position und Normale pro Vertex
+const ring = TORUS_R + TORUS_r * Math.cos(v);
+pos.push(ring * Math.cos(u), ring * Math.sin(u), TORUS_r * Math.sin(v));
+normals.push(
+  Math.cos(v) * Math.cos(u),
+  Math.cos(v) * Math.sin(u),
+  Math.sin(v),
+);
+
+// Kugel: Normale = normierter Ortsvektor
+const pos = verts.map((v) => v * radius);
+return makeGeometry(pos, verts, triangles);`;
+
+const lights = `
+const LIGHT_ORBIT_RADIUS = 5;
+const LIGHT_HEIGHT = TORUS_POS[1];
+const LIGHT_STEP_DEG = 10;
+const LIGHT_SETUP = [
+  { id: "licht-1", offset: 45, intensity: 0.9 },
+  { id: "licht-2", offset: 225, intensity: 0.5 },
+];
+
+const lights = computed(() =>
+  LIGHT_SETUP.map((l) => {
+    const angle = (l.offset + props.lightStep * LIGHT_STEP_DEG) * DEG;
+    return {
+      id: l.id,
+      intensity: l.intensity,
+      position: [
+        LIGHT_ORBIT_RADIUS * Math.sin(angle),
+        LIGHT_HEIGHT,
+        LIGHT_ORBIT_RADIUS * Math.cos(angle),
+      ],
+    };
+  }),
+);`;
 
 const shader = `
 const vertexShader = '
+  varying vec3 vWorldPos;
+  varying vec3 vWorldNormal;
+
   void main() {
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vWorldPos = worldPos.xyz;
+    vWorldNormal = normalize(mat3(modelMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * worldPos;
   }
 ';
 
 const fragmentShader = '
-  uniform float uNear;
-  uniform float uFar;
-  uniform float uRangeNear;
-  uniform float uRangeFar;
-  uniform float uShade;
+  uniform vec3 uColor;
+  uniform vec3 uLightPos[2];
+  uniform vec3 uLightColor[2];
+  uniform float uAmbient;
+  uniform float uSpecular;
+  uniform float uShininess;
+  uniform bool uToon;
+  uniform float uBands;
+  uniform bool uOutline;
+
+  varying vec3 vWorldPos;
+  varying vec3 vWorldNormal;
 
   void main() {
-    float z = gl_FragCoord.z;
-    float ndc = z * 2.0 - 1.0;
-    float viewZ = (2.0 * uNear * uFar) / (uFar + uNear - ndc * (uFar - uNear));
-    float d = clamp((viewZ - uRangeNear) / (uRangeFar - uRangeNear), 0.0, 1.0);
+    vec3 N = normalize(vWorldNormal);
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    if (dot(N, V) < 0.0) N = -N;
 
-    gl_FragColor = vec4(vec3(d * uShade), 1.0);
-  }';`;
+    vec3 color = uAmbient * uColor;
+
+    for (int i = 0; i < 2; i++) {
+      vec3 L = normalize(uLightPos[i] - vWorldPos);
+      vec3 H = normalize(L + V);
+
+      float diff = max(dot(N, L), 0.0);
+      float spec = diff > 0.0 ? pow(max(dot(N, H), 0.0), uShininess) : 0.0;
+
+      if (uToon) {
+        diff = floor(diff * uBands) / uBands;
+        spec = step(0.5, spec);
+      }
+
+      color += uLightColor[i] * (diff * uColor + uSpecular * spec);
+    }
+
+    if (uToon && uOutline && dot(N, V) < 0.3) {
+      color *= 0.1;
+    }
+
+    gl_FragColor = vec4(color, 1.0);
+  }
+';`;
 
 const material = `
-  const makeDepthMaterial = (shade: number, polygonOffset: boolean) =>
+const sharedUniforms = {
+  uLightPos: { value: [new Vector3(), new Vector3()] },
+  uLightColor: { value: [new Vector3(), new Vector3()] },
+  uToon: { value: false },
+  uBands: { value: 4 },
+  uAmbient: { value: 0.15 },
+};
+
+const makeMaterial = (hex: string, specular: number, shininess: number, outline: boolean) =>
   new ShaderMaterial({
     vertexShader,
     fragmentShader,
+    side: DoubleSide,
     uniforms: {
-      uNear: { value: 1 },
-      uFar: { value: 10 },
-      uRangeNear: { value: 1 },
-      uRangeFar: { value: 10 },
-      uShade: { value: shade },
+      ...sharedUniforms,
+      uColor: { value: new Color(hex) },
+      uSpecular: { value: specular },
+      uShininess: { value: shininess },
+      uOutline: { value: outline },
     },
-    polygonOffset,
-    polygonOffsetFactor: polygonOffset ? 1 : 0,
-    polygonOffsetUnits: polygonOffset ? 1 : 0,
   });
 
-const fillMaterial = makeDepthMaterial(1.0, true);
-const lineMaterial = makeDepthMaterial(0.7, false);
+const greenMaterial = makeMaterial("#7CEB3C", 0.7, 40, true);
+const redMaterial = makeMaterial("#D8402F", 0.7, 40, true);
+const blueMaterial = makeMaterial("#3A2FEF", 0.7, 40, true);
+const floorMaterial = makeMaterial("#C8C8C8", 0.0, 1, false);
 
 watchEffect(() => {
-  for (const m of [fillMaterial, lineMaterial]) {
-    m.uniforms.uNear.value = clip.value.near;
-    m.uniforms.uFar.value = clip.value.far;
-    m.uniforms.uRangeNear.value = range.value.near;
-    m.uniforms.uRangeFar.value = range.value.far;
-  }
-});`;
-
-const cameraPos = `
-    <ShapesForZBuffer
-      :recursionDepth="recursionDepth"
-      :showFill="showFill"
-      :showEdges="showEdges"
-      :cameraPosition="cameraPosition"
-      :sceneRotation="sceneRotation"
-    />`;
-
-const buildShapes = `
-  const makeGeometries = (
-  pos: number[],
-  triangles: number[],
-  lineIdx: number[],
-): Geometries => {
-  const position = new BufferAttribute(new Float32Array(pos), 3);
-
-  const surface = new BufferGeometry();
-  surface.setAttribute("position", position);
-  surface.setIndex(triangles);
-
-  const lines = new BufferGeometry();
-  lines.setAttribute("position", position);
-  lines.setIndex(lineIdx);
-
-  return { surface, lines };
-};
-
-const TORUS_U = 64;
-const TORUS_V = 24;
-
-const torus = computed<Geometries>(() => {
-  const R = TORUS_R * unit.value;
-  const r = TORUS_r * unit.value;
-  const pos: number[] = [];
-  const tri: number[] = [];
-  const lineIdx: number[] = [];
-
-  for (let i = 0; i < TORUS_U; i++) {
-    const u = (i / TORUS_U) * Math.PI * 2;
-    for (let j = 0; j < TORUS_V; j++) {
-      const v = (j / TORUS_V) * Math.PI * 2;
-      const ring = R + r * Math.cos(v);
-      pos.push(ring * Math.cos(u), ring * Math.sin(u), r * Math.sin(v));
-    }
-  }
-
-  const idx = (i: number, j: number) => (i % TORUS_U) * TORUS_V + (j % TORUS_V);
-
-  for (let i = 0; i < TORUS_U; i++) {
-    for (let j = 0; j < TORUS_V; j++) {
-      const a = idx(i, j);
-      const b = idx(i + 1, j);
-      const c = idx(i + 1, j + 1);
-      const d = idx(i, j + 1);
-      tri.push(a, b, c, a, c, d);
-      lineIdx.push(a, b, a, d);
-    }
-  }
-
-  return makeGeometries(pos, tri, lineIdx);
-});
-
-const buildSphere = (radius: number, depthIn: number): Geometries => {
-  const depth = Math.min(Math.max(Math.round(depthIn), 0), 6);
-  const verts: number[] = [];
-  const cache = new Map<string, number>();
-
-  const addVertex = (x: number, y: number, z: number) => {
-    const len = Math.hypot(x, y, z);
-    verts.push(x / len, y / len, z / len);
-    return verts.length / 3 - 1;
-  };
-
-  const midpoint = (a: number, b: number) => {
-    const key = a < b ? '{a}_{b}'' : '{b}_{a}'';
-    const hit = cache.get(key);
-    if (hit !== undefined) return hit;
-    const i = addVertex(
-      (verts[a * 3] + verts[b * 3]) / 2,
-      (verts[a * 3 + 1] + verts[b * 3 + 1]) / 2,
-      (verts[a * 3 + 2] + verts[b * 3 + 2]) / 2,
-    );
-    cache.set(key, i);
-    return i;
-  };
-
-  const triangles: number[] = [];
-  const subdivide = (a: number, b: number, c: number, d: number) => {
-    if (d === 0) {
-      triangles.push(a, b, c);
-      return;
-    }
-    const ab = midpoint(a, b);
-    const bc = midpoint(b, c);
-    const ca = midpoint(c, a);
-    subdivide(a, ab, ca, d - 1);
-    subdivide(b, bc, ab, d - 1);
-    subdivide(c, ca, bc, d - 1);
-    subdivide(ab, bc, ca, d - 1);
-  };
-
-  addVertex(1, 0, 0);
-  addVertex(-1, 0, 0);
-  addVertex(0, 1, 0);
-  addVertex(0, -1, 0);
-  addVertex(0, 0, 1);
-  addVertex(0, 0, -1);
-
-  for (let sx = 0; sx < 2; sx++) {
-    for (let sy = 0; sy < 2; sy++) {
-      for (let sz = 0; sz < 2; sz++) {
-        const flipped = (sx + sy + sz) % 2 === 1;
-        if (flipped) subdivide(sx, 4 + sz, 2 + sy, depth);
-        else subdivide(sx, 2 + sy, 4 + sz, depth);
-      }
-    }
-  }
-
-  const edges = new Set<string>();
-  const lineIdx: number[] = [];
-  for (let i = 0; i < triangles.length; i += 3) {
-    for (let e = 0; e < 3; e++) {
-      const a = triangles[i + e];
-      const b = triangles[i + ((e + 1) % 3)];
-      const key = a < b ? '{a}_{b}' : '{b}_{a}';
-      if (!edges.has(key)) {
-        edges.add(key);
-        lineIdx.push(a, b);
-      }
-    }
-  }
-
-  const pos = verts.map((v) => v * radius);
-  return makeGeometries(pos, triangles, lineIdx);
-};
-
-const sphere = computed<Geometries>(() =>
-  buildSphere(SPHERE_RADIUS * unit.value, props.recursionDepth),
-);
-
-const cube = computed<Geometries>(() => {
-  const h = CUBE_HALF * unit.value;
-  const pos: number[] = [];
-  for (let x = 0; x < 2; x++)
-    for (let y = 0; y < 2; y++)
-      for (let z = 0; z < 2; z++) pos.push(x ? h : -h, y ? h : -h, z ? h : -h);
-
-  const tri = [
-    0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0,
-    2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3,
-  ];
-
-  const lineIdx = [
-    0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6, 3, 7,
-  ];
-
-  return makeGeometries(pos, tri, lineIdx);
+  lights.value.forEach((l, i) => {
+    sharedUniforms.uLightPos.value[i]
+      .set(...l.position)
+      .applyEuler(sceneEuler.value);
+    sharedUniforms.uLightColor.value[i].setScalar(l.intensity);
+  });
+  sharedUniforms.uToon.value = props.toon;
 });`;
 </script>
 
