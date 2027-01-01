@@ -202,13 +202,10 @@ z = r · sin v</pre
         class="doc-code-block"
       ><strong>Vertex-Shader und Fragment-Shader</strong>{{ shader }}</pre>
 
-      <h3 class="text-xl font-bold mb-2 mt-8">
-        Erweiterung: Prozedurale Textur
-      </h3>
+      <h3 class="text-xl font-bold mb-2 mt-8">Prozedurale Textur</h3>
       <p>
-        Die prozedurale Textur wird ohne Bilddatei vollständig im
-        Fragment-Shader aus den Texturkoordinaten berechnet. Sie besteht aus
-        drei Ebenen:
+        Die prozedurale Textur wird im Fragment-Shader aus den Texturkoordinaten
+        berechnet. Sie besteht aus drei Ebenen:
       </p>
       <ol>
         <li>
@@ -219,7 +216,9 @@ z = r · sin v</pre
         </li>
         <li>
           <strong>Farbverlauf:</strong> Die warme Streifenfarbe wechselt entlang
-          <code>v</code> von Orange zu Rot.
+          <code>v</code> über <code>0.5 − 0.5 · cos(v · 2π)</code> von Gelb zu
+          Rot und zurück zu Gelb, sodass der Verlauf an der Naht nahtlos
+          schließt.
         </li>
         <li>
           <strong>Punktraster:</strong> <code>fract(uv · (36, 12))</code>
@@ -228,11 +227,6 @@ z = r · sin v</pre
           von Ring- zu Rohrumfang, damit die Punkte rund bleiben.
         </li>
       </ol>
-      <p>
-        Alle Frequenzen sind ganzzahlige Vielfache. Dadurch hat das Muster bei u
-        = 0 und u = 1 bzw. v = 0 und v = 1 denselben Wert, und an der Naht
-        entsteht kein sichtbarer Bruch.
-      </p>
 
       <h3 class="text-xl font-bold mb-2 mt-8">Umschalten der Texturen</h3>
       <p>
@@ -244,39 +238,6 @@ z = r · sin v</pre
         Texturen.
       </p>
       <pre class="doc-code-block"><strong>Umschalter</strong>{{ toggle }}</pre>
-    </article>
-
-    <article class="mt-8">
-      <h2 class="text-2xl font-bold mb-4">Quellen</h2>
-      <ul>
-        <li>Bildtextur: <em>[Quelle und Lizenz des Bildes ergänzen]</em></li>
-        <li>
-          <a
-            href="https://threejs.org/docs/#api/en/loaders/TextureLoader"
-            target="_blank"
-            class="text-primary underline"
-            >Three.js Dokumentation: TextureLoader</a
-          >
-        </li>
-        <li>
-          <a
-            href="https://threejs.org/docs/#api/en/materials/ShaderMaterial"
-            target="_blank"
-            class="text-primary underline"
-            >Three.js Dokumentation: ShaderMaterial</a
-          >
-        </li>
-        <li>
-          <a
-            href="https://thebookofshaders.com/"
-            target="_blank"
-            class="text-primary underline"
-            >The Book of Shaders</a
-          >
-          (Grundlagen prozeduraler Muster mit <code>fract</code>,
-          <code>smoothstep</code> und <code>sin</code>)
-        </li>
-      </ul>
     </article>
   </div>
 </template>
@@ -448,7 +409,8 @@ const fragmentShader = \`
   vec3 proceduralTexture(vec2 uv) {
     float spiral = sin((uv.x * 18.0 + uv.y * 3.0) * 6.2831853);
     float band = smoothstep(-0.15, 0.15, spiral);
-    vec3 warm = mix(vec3(0.98, 0.62, 0.20), vec3(0.93, 0.30, 0.35), uv.y);
+    float gradient = 0.5 - 0.5 * cos(uv.y * 6.2831853);
+    vec3 warm = mix(vec3(0.98, 0.62, 0.20), vec3(0.93, 0.30, 0.35), gradient);
     vec3 cool = vec3(0.12, 0.20, 0.50);
     vec3 color = mix(warm, cool, band);
 

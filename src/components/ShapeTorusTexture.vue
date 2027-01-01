@@ -98,7 +98,8 @@ const fragmentShader = `
   vec3 proceduralTexture(vec2 uv) {
     float spiral = sin((uv.x * 18.0 + uv.y * 3.0) * 6.2831853);
     float band = smoothstep(-0.15, 0.15, spiral);
-    vec3 warm = mix(vec3(0.98, 0.62, 0.20), vec3(0.93, 0.30, 0.35), uv.y);
+    float gradient = 0.5 - 0.5 * cos(uv.y * 6.2831853);
+    vec3 warm = mix(vec3(0.98, 0.62, 0.20), vec3(0.93, 0.30, 0.35), gradient);
     vec3 cool = vec3(0.12, 0.20, 0.50);
     vec3 color = mix(warm, cool, band);
 
