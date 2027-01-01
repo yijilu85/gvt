@@ -2,7 +2,7 @@
   <div class="documentation-view">
     <article class="mb-8">
       <h2 class="text-2xl font-bold mb-4">
-        Graphical Visualisation Technologies EA 7: Z-Buffer Visualisierung
+        Graphical Visualisation Technologies EA 9: Torus Textur
       </h2>
       <p>Yi-Ji Lu<br />BHT Berlin<br />Matrikelnummer: 929655</p>
     </article>
@@ -63,11 +63,28 @@
             >Github Pages/Github Actions</a
           >
         </li>
+        <li>
+          Image Library:
+          <a
+            href="https://unsplash.com/de/"
+            target="_blank"
+            class="text-primary underline"
+            >Unsplash</a
+          >
+        </li>
       </ul>
       <p>
         Die Webanwendung wurde mit einer simplen Vue-JS Single Page Application
         realisiert.
       </p>
+      Bildquelle: Für die Bildtextur wurde ein
+      <a
+        href="https://unsplash.com/de/fotos/kopfsteinpflaster-mit-kreisformigem-muster-BOiVDnMypDM"
+        target="_blank"
+        class="text-primary underline"
+        >Kopfsteinpflasterbild von Unsplash</a
+      >
+      verwendet.
       <p>
         Als WebGL Engine wurde die Three.js Library verwendet. Tres.js ist ein
         Open-Source Wrapper, das Three.js Funktionalität als Vue-Komponenten
@@ -90,63 +107,176 @@
     </article>
     <article>
       <h2 class="text-2xl font-bold mb-4">Implementation</h2>
+      <p>
+        Die Anwendung besteht aus zwei Komponenten:
+        <code>TorusTexture.vue</code> verwaltet Steuerung und Bedienelemente,
+        <code>ShapeTorusTexture.vue</code> erzeugt den Torus und rendert ihn.
+      </p>
+
       <h3 class="text-xl font-bold mb-2 mt-8">Kamerasteuerung</h3>
       <p>
-        Die Kamerasteuerung erfolgt maßgeblich in der Komponente
-        <code>CameraZBuffer.vue</code>. Hierfür werden zwei Objekte
-        <code>cameraPosition</code> (mit x,y,z) und
-        <code>sceneRotation</code> (mit x,y) manipuliert.
-      </p>
-      <pre class="doc-code-block"><strong>Kamerasteuerung</strong>
-        {{ cameraControl }}
-      </pre>
-      <p>
-        Die Rendering-Komponente erhält immer nur die berechneten Koordinaten
-        und positioniert die Kamera dort. Die Blickrichtung bleibt dabei stets
-        parallel zur Z-Achse, sodass die Kamera beim Bewegen verschoben, aber
-        nicht gedreht wird.
-      </p>
-      <pre class="doc-code-block"><strong>Übergabe an Render-Komponente</strong>
-        {{ cameraPos }}
-      </pre>
-      <h3 class="text-xl font-bold mb-2 mt-8">Szenengenerierung</h3>
-      <p>
-        Die zentrale Komponente <code>ShapesForZBuffer.vue</code> ist für die
-        Objektgenerierung und das Rendering der Szene zuständig. Es werden eine
-        Kugel, drei Tori und ein Würfel hintereinander mit festen Positionen
-        generiert.
-      </p>
-      <pre class="doc-code-block"><strong>Generierung von Formen</strong>
-       {{ buildShapes }}
-      </pre>
-      <h3 class="text-xl font-bold mb-2 mt-8">Rendering</h3>
-      <p>
-        Die Komponente erhält die Kamera-Position und Rotationsinformationen als
-        Parameter und rendert mithilfe der Vertex-Shader und Fragment-Shader die
-        Szene am Ursprung im Bildzentrum. Die Shader werden als Code-Snippets
-        deklariert und an die GPU zur Asuführung übergeben.
+        In <code>TorusTexture.vue</code> werden die beiden Objekte
+        <code>cameraPosition</code> (x, y, z) und <code>sceneRotation</code>
+        (x, y, in Grad) über die Tastatur verändert. Die Kamera wird dabei nur
+        verschoben, die Szene selbst wird über die Pfeiltasten gedreht.
       </p>
       <pre
         class="doc-code-block"
-      ><strong>Vertex-Shader und Fragment-Shader</strong>
-       {{ shader }}
-      </pre>
+      ><strong>Kamerasteuerung</strong>{{ cameraControl }}</pre>
       <p>
-        Der Vertex-Shader rechnet jeden Vertex der Geometrie-Formen auf eine
-        Bildschirmposition um. Der Fragment-Shader liest pro Pixel den Z-Wert,
-        und rechnet ihn in den echten Abstand zur Kamera um. Die Entfernung wird
-        auf einen Wert zwischen 0 und 1 normalisiert und darüber in einen
-        Grauwert umgerechnet.
+        Die Render-Komponente erhält nur die berechneten Werte als Props. Die
+        Kamera wird an <code>cameraPosition</code> gesetzt, ihre Blickrichtung
+        bleibt dabei stets parallel zur negativen Z-Achse. Die Rotation wird auf
+        eine <code>TresGroup</code> angewendet, die den Torus enthält.
+      </p>
+      <pre
+        class="doc-code-block"
+      ><strong>Übergabe an die Render-Komponente</strong>{{ cameraPos }}</pre>
+
+      <h3 class="text-xl font-bold mb-2 mt-8">
+        Torus-Geometrie mit Texturkoordinaten
+      </h3>
+      <p>
+        Der Torus wird über seine Parameterdarstellung erzeugt. Der Winkel
+        <code>u</code> läuft um den großen Ring (Radius <code>R</code>), der
+        Winkel <code>v</code> um das Rohr (Radius <code>r</code>):
+      </p>
+      <pre class="doc-code-block">
+x = (R + r·cos v) · cos u
+y = (R + r·cos v) · sin u
+z = r · sin v</pre
+      >
+      <p>
+        Pro Vertex werden neben der Position auch die Normale und die
+        <strong>Texturkoordinate (u, v)</strong> gespeichert. Die
+        Texturkoordinaten ergeben sich direkt aus den normierten Laufindizes
+        <code>s = i / U</code> und <code>t = j / V</code> und liegen damit im
+        Bereich 0 bis 1.
       </p>
       <p>
-        In der Funktion <code>makeDepthMaterial</code> wird mithilfe der Shader
-        das Material für Flächen und Wireframes generiert. Ihre relative
-        Position zur Kamera bewirkt sodann, dass bei Szenenrotation, die
-        Graustufen immer wieder neu berechnet werden.
+        Damit die Textur an der Naht des Torus nicht springt, wird das Gitter
+        mit <code>(U + 1) × (V + 1)</code> Vertices aufgebaut: Die erste und
+        letzte Spalte bzw. Zeile liegen an derselben Position, haben aber die
+        Texturkoordinaten 0 bzw. 1. Ohne diese doppelten Vertices würde die
+        letzte Dreiecksreihe von u = 0,98 zurück auf u = 0 interpolieren.
       </p>
-      <pre class="doc-code-block"><strong>Material</strong>
-       {{ material }}
-      </pre>
+      <pre
+        class="doc-code-block"
+      ><strong>Generierung des Torus</strong>{{ torusGeometry }}</pre>
+
+      <h3 class="text-xl font-bold mb-2 mt-8">Bildtextur laden</h3>
+      <p>
+        Das Bild wird von Vite als Asset importiert von Three.js asynchron
+        geladen sowie anschließend als Uniform an den Shader als Textur
+        übergeben:
+      </p>
+      <ul>
+        <li>
+          <code>RepeatWrapping</code>: Texturkoordinaten außerhalb von 0 bis 1
+          wiederholen das Bild. Das Bild wird dadurch dreimal um den Ring gelegt
+          (<code>uRepeat = (3, 1)</code>), damit es nicht zu stark in die Länge
+          gezogen wird, da der Ring etwa dreimal so lang ist wie der Rohrumfang.
+        </li>
+      </ul>
+      <pre
+        class="doc-code-block"
+      ><strong>Laden der Bildtextur</strong>{{ textureLoading }}</pre>
+
+      <h3 class="text-xl font-bold mb-2 mt-8">Shader</h3>
+      <p>
+        Für den Torus wird ein eigenes <code>ShaderMaterial</code> verwendet.
+        Der <strong>Vertex-Shader</strong> berechnet die Bildschirmposition
+        jedes Vertex und reicht die Texturkoordinate (<code>vUv</code>) und die
+        Normale in Weltkoordinaten an den Fragment-Shader weiter.
+      </p>
+      <p>
+        Der <strong>Fragment-Shader</strong> bestimmt pro Fragment die
+        Grundfarbe: entweder durch Abtasten der Bildtextur mit
+        <code>texture2D(uTexture, vUv * uRepeat)</code> oder durch die
+        prozedurale Funktion. Anschließend wird eine einfache diffuse
+        Beleuchtung (Lambert) mit einer festen Lichtrichtung und einem
+        Umgebungsanteil von 35 % angewendet, damit die Form des Torus erkennbar
+        bleibt.
+      </p>
+      <pre
+        class="doc-code-block"
+      ><strong>Vertex-Shader und Fragment-Shader</strong>{{ shader }}</pre>
+
+      <h3 class="text-xl font-bold mb-2 mt-8">
+        Erweiterung: Prozedurale Textur
+      </h3>
+      <p>
+        Die prozedurale Textur wird ohne Bilddatei vollständig im
+        Fragment-Shader aus den Texturkoordinaten berechnet. Sie besteht aus
+        drei Ebenen:
+      </p>
+      <ol>
+        <li>
+          <strong>Spiralstreifen:</strong>
+          <code>sin((u · 18 + v · 3) · 2π)</code> ergibt Streifen, die schräg um
+          das Rohr laufen. <code>smoothstep</code> macht daraus zwei
+          Farbbereiche mit weicher Kante.
+        </li>
+        <li>
+          <strong>Farbverlauf:</strong> Die warme Streifenfarbe wechselt entlang
+          <code>v</code> von Orange zu Rot.
+        </li>
+        <li>
+          <strong>Punktraster:</strong> <code>fract(uv · (36, 12))</code>
+          teilt die Oberfläche in Zellen, in deren Mitte jeweils ein Punkt
+          gezeichnet wird. Das Verhältnis 36 : 12 entspricht etwa dem Verhältnis
+          von Ring- zu Rohrumfang, damit die Punkte rund bleiben.
+        </li>
+      </ol>
+      <p>
+        Alle Frequenzen sind ganzzahlige Vielfache. Dadurch hat das Muster bei u
+        = 0 und u = 1 bzw. v = 0 und v = 1 denselben Wert, und an der Naht
+        entsteht kein sichtbarer Bruch.
+      </p>
+
+      <h3 class="text-xl font-bold mb-2 mt-8">Umschalten der Texturen</h3>
+      <p>
+        Die Auswahl erfolgt über eine <code>v-btn-toggle</code> in
+        <code>TorusTexture.vue</code>. Der Zustand wird als Prop
+        <code>procedural</code> übergeben und per <code>watchEffect</code> in
+        das Uniform <code>uProcedural</code> geschrieben. Der Shader wechselt
+        dadurch ohne Neuaufbau von Geometrie oder Material zwischen beiden
+        Texturen.
+      </p>
+      <pre class="doc-code-block"><strong>Umschalter</strong>{{ toggle }}</pre>
+    </article>
+
+    <article class="mt-8">
+      <h2 class="text-2xl font-bold mb-4">Quellen</h2>
+      <ul>
+        <li>Bildtextur: <em>[Quelle und Lizenz des Bildes ergänzen]</em></li>
+        <li>
+          <a
+            href="https://threejs.org/docs/#api/en/loaders/TextureLoader"
+            target="_blank"
+            class="text-primary underline"
+            >Three.js Dokumentation: TextureLoader</a
+          >
+        </li>
+        <li>
+          <a
+            href="https://threejs.org/docs/#api/en/materials/ShaderMaterial"
+            target="_blank"
+            class="text-primary underline"
+            >Three.js Dokumentation: ShaderMaterial</a
+          >
+        </li>
+        <li>
+          <a
+            href="https://thebookofshaders.com/"
+            target="_blank"
+            class="text-primary underline"
+            >The Book of Shaders</a
+          >
+          (Grundlagen prozeduraler Muster mit <code>fract</code>,
+          <code>smoothstep</code> und <code>sin</code>)
+        </li>
+      </ul>
     </article>
   </div>
 </template>
@@ -155,7 +285,7 @@
 const cameraControl = `
 const camX = ref(0);
 const camY = ref(0);
-const camZ = ref(8);
+const camZ = ref(9);
 
 const rotX = ref(0);
 const rotY = ref(0);
@@ -174,6 +304,9 @@ const sceneRotation = computed(() => ({
   x: rotX.value,
   y: rotY.value,
 }));
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(Math.max(value, min), max);
 
 const moveCameraLeft = () => {
   camX.value = clamp(camX.value - MOVE_STEP, -5, 5);
@@ -201,223 +334,160 @@ const rotateSceneRight = () => {
   rotY.value = (rotY.value + ANGLE_STEP) % 360;
 };
 const rotateSceneUp = () => {
-  rotX.value = (rotX.value - ANGLE_STEP + 360) % 360;
-};
-const rotateSceneDown = () => {
   rotX.value = (rotX.value + ANGLE_STEP) % 360;
 };
-`;
-
-const shader = `
-const vertexShader = '
-  void main() {
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-';
-
-const fragmentShader = '
-  uniform float uNear;
-  uniform float uFar;
-  uniform float uRangeNear;
-  uniform float uRangeFar;
-  uniform float uShade;
-
-  void main() {
-    float z = gl_FragCoord.z;
-    float ndc = z * 2.0 - 1.0;
-    float viewZ = (2.0 * uNear * uFar) / (uFar + uNear - ndc * (uFar - uNear));
-    float d = clamp((viewZ - uRangeNear) / (uRangeFar - uRangeNear), 0.0, 1.0);
-
-    gl_FragColor = vec4(vec3(d * uShade), 1.0);
-  }';`;
-
-const material = `
-  const makeDepthMaterial = (shade: number, polygonOffset: boolean) =>
-  new ShaderMaterial({
-    vertexShader,
-    fragmentShader,
-    uniforms: {
-      uNear: { value: 1 },
-      uFar: { value: 10 },
-      uRangeNear: { value: 1 },
-      uRangeFar: { value: 10 },
-      uShade: { value: shade },
-    },
-    polygonOffset,
-    polygonOffsetFactor: polygonOffset ? 1 : 0,
-    polygonOffsetUnits: polygonOffset ? 1 : 0,
-  });
-
-const fillMaterial = makeDepthMaterial(1.0, true);
-const lineMaterial = makeDepthMaterial(0.7, false);
-
-watchEffect(() => {
-  for (const m of [fillMaterial, lineMaterial]) {
-    m.uniforms.uNear.value = clip.value.near;
-    m.uniforms.uFar.value = clip.value.far;
-    m.uniforms.uRangeNear.value = range.value.near;
-    m.uniforms.uRangeFar.value = range.value.far;
-  }
-});`;
+const rotateSceneDown = () => {
+  rotX.value = (rotX.value - ANGLE_STEP + 360) % 360;
+};`;
 
 const cameraPos = `
-    <ShapesForZBuffer
-      :recursionDepth="recursionDepth"
-      :showFill="showFill"
-      :showEdges="showEdges"
-      :cameraPosition="cameraPosition"
-      :sceneRotation="sceneRotation"
-    />`;
+<ShapeTorusTexture
+  :showFill="showFill"
+  :showEdges="showEdges"
+  :cameraPosition="cameraPosition"
+  :sceneRotation="sceneRotation"
+  :procedural="procedural"
+/>
 
-const buildShapes = `
-  const makeGeometries = (
-  pos: number[],
-  triangles: number[],
-  lineIdx: number[],
-): Geometries => {
-  const position = new BufferAttribute(new Float32Array(pos), 3);
+const camPos = computed(() => [
+  props.cameraPosition.x,
+  props.cameraPosition.y,
+  props.cameraPosition.z,
+]);
 
-  const surface = new BufferGeometry();
-  surface.setAttribute("position", position);
-  surface.setIndex(triangles);
+const groupRotation = computed(() => [
+  props.sceneRotation.x * DEG,
+  props.sceneRotation.y * DEG,
+  0,
+]);
 
-  const lines = new BufferGeometry();
-  lines.setAttribute("position", position);
-  lines.setIndex(lineIdx);
+onBeforeRender(() => {
+  cameraRef.value?.rotation.set(0, 0, 0);
+});`;
 
-  return { surface, lines };
-};
+const torusGeometry = `
+const TORUS_R = 1.6;
+const TORUS_r = 0.6;
+const TORUS_U = 96;
+const TORUS_V = 48;
 
-const TORUS_U = 64;
-const TORUS_V = 24;
-
-const torus = computed<Geometries>(() => {
-  const R = TORUS_R * unit.value;
-  const r = TORUS_r * unit.value;
-  const pos: number[] = [];
-  const tri: number[] = [];
-  const lineIdx: number[] = [];
-
-  for (let i = 0; i < TORUS_U; i++) {
-    const u = (i / TORUS_U) * Math.PI * 2;
-    for (let j = 0; j < TORUS_V; j++) {
-      const v = (j / TORUS_V) * Math.PI * 2;
-      const ring = R + r * Math.cos(v);
-      pos.push(ring * Math.cos(u), ring * Math.sin(u), r * Math.sin(v));
-    }
+for (let i = 0; i <= TORUS_U; i++) {
+  const s = i / TORUS_U;
+  const u = s * Math.PI * 2;
+  for (let j = 0; j <= TORUS_V; j++) {
+    const t = j / TORUS_V;
+    const v = t * Math.PI * 2;
+    const ring = TORUS_R + TORUS_r * Math.cos(v);
+    pos.push(ring * Math.cos(u), ring * Math.sin(u), TORUS_r * Math.sin(v));
+    normals.push(
+      Math.cos(v) * Math.cos(u),
+      Math.cos(v) * Math.sin(u),
+      Math.sin(v),
+    );
+    uvs.push(s, t);
   }
+}
 
-  const idx = (i: number, j: number) => (i % TORUS_U) * TORUS_V + (j % TORUS_V);
+const idx = (i: number, j: number) => i * (TORUS_V + 1) + j;
 
-  for (let i = 0; i < TORUS_U; i++) {
-    for (let j = 0; j < TORUS_V; j++) {
-      const a = idx(i, j);
-      const b = idx(i + 1, j);
-      const c = idx(i + 1, j + 1);
-      const d = idx(i, j + 1);
-      tri.push(a, b, c, a, c, d);
-      lineIdx.push(a, b, a, d);
-    }
+for (let i = 0; i < TORUS_U; i++) {
+  for (let j = 0; j < TORUS_V; j++) {
+    const a = idx(i, j);
+    const b = idx(i + 1, j);
+    const c = idx(i + 1, j + 1);
+    const d = idx(i, j + 1);
+    tri.push(a, b, c, a, c, d);
   }
+}
 
-  return makeGeometries(pos, tri, lineIdx);
+const surface = new BufferGeometry();
+surface.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+surface.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
+surface.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2));
+surface.setIndex(tri);`;
+
+const textureLoading = `
+import torusImageUrl from "@/assets/torus-texture/texture.jpg";
+
+const texture = new TextureLoader().load(torusImageUrl, (tex) => {
+  tex.colorSpace = SRGBColorSpace;
+  tex.wrapS = RepeatWrapping;
+  tex.wrapT = RepeatWrapping;
+  tex.needsUpdate = true;
+  torusMaterial.uniforms.uTexture.value = tex;
+  torusMaterial.uniforms.uHasTexture.value = true;
 });
 
-const buildSphere = (radius: number, depthIn: number): Geometries => {
-  const depth = Math.min(Math.max(Math.round(depthIn), 0), 6);
-  const verts: number[] = [];
-  const cache = new Map<string, number>();
+onUnmounted(() => {
+  texture.dispose();
+  torusMaterial.dispose();
+});`;
 
-  const addVertex = (x: number, y: number, z: number) => {
-    const len = Math.hypot(x, y, z);
-    verts.push(x / len, y / len, z / len);
-    return verts.length / 3 - 1;
-  };
+const shader = `
+const vertexShader = \`
+  varying vec2 vUv;
+  varying vec3 vWorldNormal;
 
-  const midpoint = (a: number, b: number) => {
-    const key = a < b ? '{a}_{b}'' : '{b}_{a}'';
-    const hit = cache.get(key);
-    if (hit !== undefined) return hit;
-    const i = addVertex(
-      (verts[a * 3] + verts[b * 3]) / 2,
-      (verts[a * 3 + 1] + verts[b * 3 + 1]) / 2,
-      (verts[a * 3 + 2] + verts[b * 3 + 2]) / 2,
-    );
-    cache.set(key, i);
-    return i;
-  };
+  void main() {
+    vUv = uv;
+    vWorldNormal = normalize(mat3(modelMatrix) * normal);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+\`;
 
-  const triangles: number[] = [];
-  const subdivide = (a: number, b: number, c: number, d: number) => {
-    if (d === 0) {
-      triangles.push(a, b, c);
-      return;
-    }
-    const ab = midpoint(a, b);
-    const bc = midpoint(b, c);
-    const ca = midpoint(c, a);
-    subdivide(a, ab, ca, d - 1);
-    subdivide(b, bc, ab, d - 1);
-    subdivide(c, ca, bc, d - 1);
-    subdivide(ab, bc, ca, d - 1);
-  };
+const fragmentShader = \`
+  uniform sampler2D uTexture;
+  uniform bool uHasTexture;
+  uniform vec2 uRepeat;
+  uniform bool uProcedural;
+  uniform vec3 uLightDir;
 
-  addVertex(1, 0, 0);
-  addVertex(-1, 0, 0);
-  addVertex(0, 1, 0);
-  addVertex(0, -1, 0);
-  addVertex(0, 0, 1);
-  addVertex(0, 0, -1);
+  varying vec2 vUv;
+  varying vec3 vWorldNormal;
 
-  for (let sx = 0; sx < 2; sx++) {
-    for (let sy = 0; sy < 2; sy++) {
-      for (let sz = 0; sz < 2; sz++) {
-        const flipped = (sx + sy + sz) % 2 === 1;
-        if (flipped) subdivide(sx, 4 + sz, 2 + sy, depth);
-        else subdivide(sx, 2 + sy, 4 + sz, depth);
-      }
-    }
+  vec3 proceduralTexture(vec2 uv) {
+    float spiral = sin((uv.x * 18.0 + uv.y * 3.0) * 6.2831853);
+    float band = smoothstep(-0.15, 0.15, spiral);
+    vec3 warm = mix(vec3(0.98, 0.62, 0.20), vec3(0.93, 0.30, 0.35), uv.y);
+    vec3 cool = vec3(0.12, 0.20, 0.50);
+    vec3 color = mix(warm, cool, band);
+
+    vec2 cell = fract(uv * vec2(36.0, 12.0)) - 0.5;
+    float dots = 1.0 - smoothstep(0.17, 0.21, length(cell));
+    return mix(color, vec3(1.0, 0.97, 0.88), dots * 0.9);
   }
 
-  const edges = new Set<string>();
-  const lineIdx: number[] = [];
-  for (let i = 0; i < triangles.length; i += 3) {
-    for (let e = 0; e < 3; e++) {
-      const a = triangles[i + e];
-      const b = triangles[i + ((e + 1) % 3)];
-      const key = a < b ? '{a}_{b}' : '{b}_{a}';
-      if (!edges.has(key)) {
-        edges.add(key);
-        lineIdx.push(a, b);
-      }
+  void main() {
+    vec3 base;
+    if (uProcedural) {
+      base = proceduralTexture(vUv);
+    } else if (uHasTexture) {
+      base = texture2D(uTexture, vUv * uRepeat).rgb;
+    } else {
+      base = vec3(0.8);
     }
+
+    vec3 N = normalize(vWorldNormal);
+    if (!gl_FrontFacing) N = -N;
+    float diffuse = max(dot(N, normalize(uLightDir)), 0.0);
+    vec3 color = base * (0.35 + 0.65 * diffuse);
+
+    gl_FragColor = vec4(color, 1.0);
+    #include <colorspace_fragment>
   }
+\`;`;
 
-  const pos = verts.map((v) => v * radius);
-  return makeGeometries(pos, triangles, lineIdx);
-};
+const toggle = `
+<v-btn-toggle v-model="textureMode" mandatory color="primary" variant="outlined" divided>
+  <v-btn value="image">Bildtextur</v-btn>
+  <v-btn value="procedural">Prozedurale Textur</v-btn>
+</v-btn-toggle>
 
-const sphere = computed<Geometries>(() =>
-  buildSphere(SPHERE_RADIUS * unit.value, props.recursionDepth),
-);
+const textureMode = ref<"image" | "procedural">("image");
+const procedural = computed(() => textureMode.value === "procedural");
 
-const cube = computed<Geometries>(() => {
-  const h = CUBE_HALF * unit.value;
-  const pos: number[] = [];
-  for (let x = 0; x < 2; x++)
-    for (let y = 0; y < 2; y++)
-      for (let z = 0; z < 2; z++) pos.push(x ? h : -h, y ? h : -h, z ? h : -h);
-
-  const tri = [
-    0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0,
-    2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3,
-  ];
-
-  const lineIdx = [
-    0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6, 3, 7,
-  ];
-
-  return makeGeometries(pos, tri, lineIdx);
+watchEffect(() => {
+  torusMaterial.uniforms.uProcedural.value = props.procedural;
 });`;
 </script>
 
@@ -425,20 +495,14 @@ const cube = computed<Geometries>(() => {
 p {
   margin-bottom: 1em;
 }
-
 code {
   color: #322e94;
 }
 
-.quote {
-  font-style: italic;
-  font-weight: 600;
-}
 .documentation-view {
   width: 100%;
   min-width: 0;
 }
-
 .doc-code-block {
   display: block;
   width: 100%;
@@ -469,6 +533,10 @@ code {
   }
   code {
     color: #85bced;
+  }
+  .doc-table th,
+  .doc-table td {
+    border-color: rgba(255, 255, 255, 0.15);
   }
 }
 </style>

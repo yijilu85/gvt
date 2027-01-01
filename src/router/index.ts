@@ -8,8 +8,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import Index from "@/pages/index.vue";
 import Documentation from "@/pages/Documentation.vue";
-import ParametricSheet from "@/components/ParametricSheet.vue";
-import CameraToonShader from "@/components/CameraToonShader.vue";
+import TorusTexture from "@/components/TorusTexture.vue";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -17,10 +16,10 @@ const router = createRouter({
   routes: [
     {
       path: "/",
-      component: CameraToonShader,
+      component: TorusTexture,
     },
     { path: "/documentation", component: Documentation },
-    { path: "/toonshader", component: CameraToonShader },
+    { path: "/torustexture", component: TorusTexture },
   ],
 });
 
